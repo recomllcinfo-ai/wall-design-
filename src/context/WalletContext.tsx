@@ -54,7 +54,7 @@ interface WalletContextType {
   isLivePriceLoading: boolean;
   lastPriceUpdate: Date | null;
   priceFeedStatus: PriceFeedStatus;
-  fiatRatesLive: boolean;
+  fiatRatesLive: boolean | null;
   balancesHidden: boolean;
   assetNetwork: NetworkId | 'all';
   alerts: PriceAlert[];
@@ -190,7 +190,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isLivePriceLoading,setIsLivePriceLoading] = useState<boolean>(false);
   const [lastPriceUpdate,   setLastPriceUpdate]    = useState<Date | null>(null);
   const [priceFeedStatus,   setPriceFeedStatus]    = useState<PriceFeedStatus>('connecting');
-  const [fiatRatesLive,     setFiatRatesLive]      = useState<boolean>(false);
+  const [fiatRatesLive,     setFiatRatesLive]      = useState<boolean | null>(null);
   const [,                setFiatRatesTick]      = useState<number>(0);
   const [balancesHidden,    setBalancesHidden]     = useState<boolean>(() => readStorage(SK.HIDE_BALANCES) === '1');
   const [assetNetwork,      setAssetNetworkState]  = useState<NetworkId | 'all'>(() => {

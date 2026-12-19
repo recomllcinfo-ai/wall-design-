@@ -36,6 +36,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
     setIsExtensionView,
     refreshLivePrices,
     isLivePriceLoading,
+    fiatRatesLive,
   } = useWallet();
 
   const [showNetworkMenu, setShowNetworkMenu] = useState(false);
@@ -274,6 +275,14 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
           <option value="EUR">EUR (€)</option>
           <option value="GBP">GBP (£)</option>
         </select>
+        {fiatRatesLive === false && (
+          <span
+            title="Live FX unavailable — EUR/GBP use fallback rates (0.92 / 0.79)"
+            className="text-[10px] font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded-md cursor-help"
+          >
+            FX offline
+          </span>
+        )}
 
         {/* Viewport Mode Toggle (Extension vs Full) */}
         <button
