@@ -38,6 +38,7 @@ export const SendModal: React.FC<SendModalProps> = ({
     accounts,
     sendCrypto,
     setActiveNetwork,
+    balancesHidden,
   } = useWallet();
 
   // Filled in after the selected token is known — chips must use that token's
@@ -244,7 +245,7 @@ export const SendModal: React.FC<SendModalProps> = ({
                 >
                   {tokens.map((token) => (
                     <option key={token.id} value={token.symbol}>
-                      {token.symbol} - {token.name} (Balance: {formatCryptoAmount(token.balance)})
+                      {token.symbol} - {token.name} (Balance: {balancesHidden ? '••••' : formatCryptoAmount(token.balance)})
                     </option>
                   ))}
                 </select>
@@ -336,7 +337,7 @@ export const SendModal: React.FC<SendModalProps> = ({
                 <div className="text-slate-400">
                   Available:{' '}
                   <span className="font-mono text-slate-200">
-                    {formatCryptoAmount(selectedToken.balance)} {selectedToken.symbol}
+                    {balancesHidden ? '••••' : formatCryptoAmount(selectedToken.balance)} {selectedToken.symbol}
                   </span>
                 </div>
               </div>

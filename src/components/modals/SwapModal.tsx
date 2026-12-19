@@ -17,7 +17,7 @@ interface SwapModalProps {
 }
 
 export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose }) => {
-  const { tokens, currency, swapTokens } = useWallet();
+  const { tokens, currency, swapTokens, balancesHidden } = useWallet();
 
   // Store only the chosen symbols; tokens are read live from context so
   // balances/prices stay current and price refreshes don't reset the selection.
@@ -173,7 +173,7 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose }) => {
               <div className="flex justify-between text-xs text-slate-400">
                 <span>You Pay</span>
                 <span>
-                  Balance: {formatCryptoAmount(fromToken.balance)} {fromToken.symbol}
+                  Balance: {balancesHidden ? '••••' : formatCryptoAmount(fromToken.balance)} {fromToken.symbol}
                 </span>
               </div>
 
@@ -234,7 +234,7 @@ export const SwapModal: React.FC<SwapModalProps> = ({ isOpen, onClose }) => {
               <div className="flex justify-between text-xs text-slate-400">
                 <span>You Receive (Estimated)</span>
                 <span>
-                  Balance: {formatCryptoAmount(toToken.balance)} {toToken.symbol}
+                  Balance: {balancesHidden ? '••••' : formatCryptoAmount(toToken.balance)} {toToken.symbol}
                 </span>
               </div>
 

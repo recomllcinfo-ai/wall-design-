@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
-  ExternalLink,
   ChevronDown,
   ChevronUp,
   Filter,
@@ -28,23 +27,14 @@ const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [
   { key: 'offramp', label: 'Withdrawals' },
 ];
 
-/** Only link to an explorer when the hash is a real-looking on-chain hash for that chain. */
-function explorerLink(tx: Transaction): string | null {
-  if (tx.type === 'offramp') return null; // ledger-only entry, not a chain tx
-  const net = NETWORKS[tx.networkId];
-  if (!net) return null;
-  const h = (tx.hash || '').trim();
-  if (!h) return null;
-  if (tx.networkId === 'bitcoin') {
-    return /^[0-9a-f]{64}$/i.test(h) ? `${net.explorerUrl}/tx/${h}` : null;
-  }
-  if (tx.networkId === 'solana') {
-    return h.length >= 60 && !h.startsWith('0x') ? `${net.explorerUrl}/tx/${h}` : null;
-  }
-  return /^0x[0-9a-f]{64}$/i.test(h) ? `${net.explorerUrl}/tx/${h}` : null;
-}
-
 const statusBadge = (tx: Transaction) => {
+  if (tx.type === 'offramp' && tx.status === 'confirmed') {
+    return (
+      <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-medium">
+        <Clock className="w-2.5 h-2.5" /><span>Processing</span>
+      </span>
+    );
+  }
   if (tx.status === 'pending') {
     return (
       <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-medium animate-pulse">
@@ -61,7 +51,7 @@ const statusBadge = (tx: Transaction) => {
   }
   return (
     <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 text-[10px] font-medium">
-      <CheckCircle2 className="w-2.5 h-2.5" /><span>{tx.type === 'offramp' ? 'Paid' : 'Confirmed'}</span>
+      <CheckCircle2 className="w-2.5 h-2.5" /><span>Confirmed</span>
     </span>
   );
 };
@@ -187,7 +177,6 @@ export const ActivityList: React.FC = () => {
           {filtered.map(tx => {
             const isSend = tx.type === 'send' || tx.type === 'offramp';
             const net = NETWORKS[tx.networkId];
-            const link = explorerLink(tx);
             const expanded = expandedId === tx.id;
             const feeUsd = tx.gasFeeUsd ?? 0;
             const netPayout = tx.type === 'offramp' ? Math.max(0, tx.fiatValueUsd - feeUsd) : 0;
@@ -254,17 +243,6 @@ export const ActivityList: React.FC = () => {
                       )}
                     </div>
 
-                    {link && (
-                      <a
-                        href={link}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={`View on ${net?.name ?? ''} explorer`}
-                        className="p-1.5 text-slate-500 hover:text-indigo-400 hover:bg-slate-800 rounded-lg transition-colors"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                      </a>
-                    )}
                     <button
                       onClick={() => setExpandedId(expanded ? null : tx.id)}
                       title={expanded ? 'Hide details' : 'Show status timeline'}
@@ -289,9 +267,11 @@ export const ActivityList: React.FC = () => {
                           {tx.type === 'offramp' ? 'Provider fee' : 'Network fee'}
                         </div>
                         <div className="text-xs font-semibold text-slate-200 mt-0.5">
-                          {feeUsd > 0 ? formatFiat(feeUsd, currency) : '—'}
+                          {balancesHidden
+                            ? (feeUsd > 0 ? '••••' : '—')
+                            : (feeUsd > 0 ? formatFiat(feeUsd, currency) : '—')}
                           {tx.gasFeeEth > 0 && tx.type !== 'offramp' && (
-                            <span className="text-slate-500 font-normal"> · {tx.gasFeeEth} ETH</span>
+                            <span className="text-slate-500 font-normal"> · {balancesHidden ? '••••' : tx.gasFeeEth} ETH</span>
                           )}
                         </div>
                       </div>
@@ -315,51 +295,43 @@ export const ActivityList: React.FC = () => {
                           state="done"
                         />
                         <TimelineStep
-                          label="Assets sent to custody bridge"
-                          detail={isFailed ? 'Transfer failed' : isPending ? 'Waiting for network confirmation' : 'Funds received by custody partner'}
+                          label="Assets sent to custody partner"
+                          detail={isFailed ? 'Transfer failed' : isPending ? 'Waiting for ledger confirmation' : 'Funds received by custody partner'}
                           state={isFailed ? 'failed' : isPending ? 'current' : 'done'}
                         />
                         <TimelineStep
-                          label={isConfirmed ? 'Fiat payout sent' : isFailed ? 'Payout cancelled' : 'Fiat payout pending'}
+                          label={isFailed ? 'Payout cancelled' : 'Fiat payout pending'}
                           detail={
-                            isConfirmed
-                              ? (tx.memo || 'Payout to your bank')
-                              : isFailed
-                                ? 'Contact support if funds were debited'
+                            isFailed
+                              ? 'Contact support if funds were debited'
+                              : isConfirmed
+                                ? (tx.memo ? `${tx.memo} · estimated arrival 1–2 business days` : 'Estimated arrival: 1–2 business days after custody confirmation')
                                 : 'Estimated arrival: within 1–2 business days after custody confirmation'
                           }
-                          state={isFailed ? 'failed' : isConfirmed ? 'done' : 'current'}
+                          state={isFailed ? 'failed' : 'current'}
                         />
                       </div>
                     ) : (
                       <div className="space-y-2.5 pt-1">
                         <TimelineStep
-                          label="Transaction broadcast"
+                          label="Recorded in wallet ledger"
                           detail={formatDateTime(tx.timestamp)}
                           state="done"
                         />
                         <TimelineStep
-                          label={isConfirmed ? `Confirmed on ${net?.name ?? tx.networkId}` : isFailed ? 'Transaction failed' : 'Waiting for confirmation'}
+                          label={isConfirmed ? 'Confirmed in ledger' : isFailed ? 'Transaction failed' : 'Waiting for confirmation'}
                           detail={
                             isConfirmed
-                              ? 'Settled on-chain'
+                              ? 'Saved to your wallet history — this app keeps an internal ledger, not a broadcast on-chain transaction'
                               : isFailed
-                                ? 'The network rejected this transaction'
-                                : 'Usually confirms within minutes'
+                                ? 'The transaction was rejected'
+                                : 'Waits for the ledger to confirm'
                           }
                           state={isFailed ? 'failed' : isConfirmed ? 'done' : 'current'}
                         />
-                        {link && (
-                          <a
-                            href={link}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center space-x-1.5 text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 pl-6"
-                          >
-                            <ExternalLink className="w-3 h-3" />
-                            <span>View on {net?.name ?? ''} explorer</span>
-                          </a>
-                        )}
+                        <div className="text-[11px] text-slate-500 pl-6">
+                          Ledger record only — no public explorer link.
+                        </div>
                       </div>
                     )}
 

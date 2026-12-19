@@ -19,7 +19,7 @@ interface OffRampModalProps {
 }
 
 export const OffRampModal: React.FC<OffRampModalProps> = ({ isOpen, onClose }) => {
-  const { tokens, currency, executeFiatOfframp } = useWallet();
+  const { tokens, currency, executeFiatOfframp, balancesHidden } = useWallet();
 
   // Store only the chosen symbol; the token itself is read live from context so
   // the balance shown and validated is always current.
@@ -105,10 +105,11 @@ export const OffRampModal: React.FC<OffRampModalProps> = ({ isOpen, onClose }) =
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <div>
-              <h4 className="text-lg font-bold text-white">Withdrawal Complete</h4>
+              <h4 className="text-lg font-bold text-white">Withdrawal Requested</h4>
               <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
-                <strong>{formatFiat(netPayoutUsd, currency)}</strong> has been sent to your{' '}
-                {payoutMethod === 'bank' ? 'bank account' : 'debit card'}.
+                <strong>{formatFiat(netPayoutUsd, currency)}</strong> payout is pending to your{' '}
+                {payoutMethod === 'bank' ? 'bank account' : 'debit card'}. Estimated arrival: 1–2 business
+                days — track the status in Activity.
               </p>
             </div>
             <button
@@ -125,7 +126,7 @@ export const OffRampModal: React.FC<OffRampModalProps> = ({ isOpen, onClose }) =
               <div className="flex justify-between text-xs text-slate-400">
                 <label className="font-semibold text-slate-300">Crypto to Sell</label>
                 <span>
-                  Available: {formatCryptoAmount(selectedToken.balance)} {selectedToken.symbol}
+                  Available: {balancesHidden ? '••••' : formatCryptoAmount(selectedToken.balance)} {selectedToken.symbol}
                 </span>
               </div>
 

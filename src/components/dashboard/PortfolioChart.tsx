@@ -92,7 +92,7 @@ export const PortfolioChart: React.FC = () => {
           <p className="text-[11px] text-slate-500 mt-0.5">
             {balancesHidden || latest == null
               ? 'Current holdings × historical prices'
-              : `${formatFiat(latest, currency)} · current holdings × historical prices`}
+              : `${formatFiat(latest, currency)} at latest chart point · current holdings × historical prices`}
           </p>
         </div>
         <div className="flex items-center gap-2">
