@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
-import { Coins, History, Sparkles, Smartphone, Monitor, ShieldCheck } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Coins, History, Sparkles, PieChart, Smartphone, Monitor, ShieldCheck } from 'lucide-react';
 import { WalletProvider, useWallet } from './context/WalletContext';
 import { AuthScreen }      from './components/auth/AuthScreen';
 import { OnboardingWizard } from './components/auth/OnboardingWizard';
 import { Header }          from './components/dashboard/Header';
 import { PortfolioCard }   from './components/dashboard/PortfolioCard';
+import { PortfolioChart }  from './components/dashboard/PortfolioChart';
 import { TokenList }       from './components/dashboard/TokenList';
+import { TokenDetail }     from './components/dashboard/TokenDetail';
+import { InsightsTab }     from './components/dashboard/InsightsTab';
 import { NFTGallery }      from './components/dashboard/NFTGallery';
 import { ActivityList }    from './components/dashboard/ActivityList';
 import { SendModal }       from './components/modals/SendModal';
@@ -18,9 +21,10 @@ import type { Token }      from './types/wallet';
 
 // ─── Main wallet shell ────────────────────────────────────────────────────────
 const WalletMain: React.FC = () => {
-  const { vaultStatus, isExtensionView, setIsExtensionView, notifications, dismissNotification } = useWallet();
+  const { vaultStatus, isExtensionView, setIsExtensionView, notifications, dismissNotification, tokens } = useWallet();
 
-  const [activeTab, setActiveTab] = useState<'tokens' | 'activity' | 'nfts'>('tokens');
+  const [activeTab, setActiveTab] = useState<'tokens' | 'activity' | 'nfts' | 'insights'>('tokens');
+  const mainRef = useRef<HTMLElement>(null);
 
   const [isSendOpen,     setIsSendOpen]     = useState(false);
   const [isReceiveOpen,  setIsReceiveOpen]  = useState(false);
@@ -28,9 +32,15 @@ const WalletMain: React.FC = () => {
   const [isOfframpOpen,  setIsOfframpOpen]  = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [selectedToken,  setSelectedToken]  = useState<Token | null>(null);
+  const [detailTokenId,  setDetailTokenId]  = useState<string | null>(null);
 
-  const handleSelectTokenToSend = (token: Token) => {
-    setSelectedToken(token);
+  const handleOpenTokenDetail = (token: Token) => {
+    setDetailTokenId(token.id);
+    mainRef.current?.scrollTo({ top: 0 });
+  };
+
+  const handleSendFromDetail = (tokenId: string) => {
+    setSelectedToken(tokens.find(t => t.id === tokenId) ?? null);
     setIsSendOpen(true);
   };
 
@@ -81,7 +91,7 @@ const WalletMain: React.FC = () => {
       />
 
       {/* Main scrollable body */}
-      <main className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 max-w-2xl mx-auto w-full">
+      <main ref={mainRef} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 max-w-2xl mx-auto w-full">
 
         {/* Portfolio card */}
         <PortfolioCard
@@ -91,12 +101,17 @@ const WalletMain: React.FC = () => {
           onOpenOfframp={() => setIsOfframpOpen(true)}
         />
 
-        {/* Tab bar */}
+        {/* Net worth chart */}
+        <PortfolioChart />
+
+        {/* Tab bar (hidden while a token detail is open) */}
+        {!detailTokenId && (
         <div className="flex bg-slate-900/90 p-1 rounded-2xl border border-slate-800 text-xs font-semibold">
           {[
-            { key: 'tokens',   icon: <Coins    className="w-3.5 h-3.5" />, label: 'Assets & Prices' },
-            { key: 'activity', icon: <History  className="w-3.5 h-3.5" />, label: 'Activity'        },
-            { key: 'nfts',     icon: <Sparkles className="w-3.5 h-3.5" />, label: 'NFTs'           },
+            { key: 'tokens',   icon: <Coins     className="w-3.5 h-3.5" />, label: 'Assets'    },
+            { key: 'activity', icon: <History   className="w-3.5 h-3.5" />, label: 'Activity'  },
+            { key: 'nfts',     icon: <Sparkles  className="w-3.5 h-3.5" />, label: 'NFTs'      },
+            { key: 'insights', icon: <PieChart  className="w-3.5 h-3.5" />, label: 'Insights'  },
           ].map(tab => (
             <button
               key={tab.key}
@@ -112,12 +127,26 @@ const WalletMain: React.FC = () => {
             </button>
           ))}
         </div>
+        )}
 
         {/* Tab content */}
         <div className="pb-4">
-          {activeTab === 'tokens'   && <TokenList onSelectTokenToSend={handleSelectTokenToSend} onOpenReceive={() => setIsReceiveOpen(true)} />}
-          {activeTab === 'activity' && <ActivityList />}
-          {activeTab === 'nfts'     && <NFTGallery />}
+          {detailTokenId ? (
+            <TokenDetail
+              tokenId={detailTokenId}
+              onBack={() => setDetailTokenId(null)}
+              onSend={handleSendFromDetail}
+              onReceive={() => setIsReceiveOpen(true)}
+              onSwap={() => setIsSwapOpen(true)}
+            />
+          ) : (
+            <>
+              {activeTab === 'tokens'   && <TokenList onSelectToken={handleOpenTokenDetail} onOpenReceive={() => setIsReceiveOpen(true)} />}
+              {activeTab === 'activity' && <ActivityList />}
+              {activeTab === 'nfts'     && <NFTGallery />}
+              {activeTab === 'insights' && <InsightsTab />}
+            </>
+          )}
         </div>
       </main>
 

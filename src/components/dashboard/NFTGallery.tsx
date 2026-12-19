@@ -4,10 +4,10 @@ import { useWallet } from '../../context/WalletContext';
 import { formatFiat } from '../../services/cryptoPrices';
 
 export const NFTGallery: React.FC = () => {
-  const { nfts, currency, activeNetwork } = useWallet();
+  const { nfts, currency, assetNetwork, balancesHidden } = useWallet();
 
   const filteredNfts = nfts.filter(
-    (n) => n.networkId === activeNetwork || activeNetwork === 'ethereum'
+    (n) => assetNetwork === 'all' || n.networkId === assetNetwork
   );
 
   return (
@@ -59,7 +59,7 @@ export const NFTGallery: React.FC = () => {
                 <div className="flex items-center justify-between pt-1 border-t border-slate-800/80 text-[11px]">
                   <span className="text-slate-500">Floor</span>
                   <span className="font-semibold text-slate-200">
-                    {formatFiat(nft.floorPriceUsd, currency)}
+                    {balancesHidden ? '••••' : formatFiat(nft.floorPriceUsd, currency)}
                   </span>
                 </div>
               </div>

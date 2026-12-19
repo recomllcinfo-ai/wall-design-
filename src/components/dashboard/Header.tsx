@@ -25,6 +25,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
     accounts,
     activeNetwork,
     setActiveNetwork,
+    assetNetwork,
+    setAssetNetwork,
     switchAccount,
     createAdditionalAccount,
     lockVault,
@@ -94,8 +96,27 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
             />
             <div className="absolute left-0 mt-2 w-56 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-2">
               <div className="text-[10px] uppercase font-bold text-slate-500 px-3 py-1.5 tracking-wider">
-                Select Network
+                Filter Assets by Network
               </div>
+              <button
+                onClick={() => { setAssetNetwork('all'); setShowNetworkMenu(false); }}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all mb-0.5 ${
+                  assetNetwork === 'all'
+                    ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30'
+                    : 'text-slate-300 hover:bg-slate-800/80'
+                }`}
+              >
+                <div className="flex items-center space-x-2.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-indigo-400 to-purple-400" />
+                  <span>All networks</span>
+                </div>
+                {assetNetwork === 'all' && (
+                  <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded font-mono">
+                    Showing
+                  </span>
+                )}
+              </button>
+              <div className="h-px bg-slate-800 my-1 mx-2" />
               {Object.values(NETWORKS).map((net) => (
                 <button
                   key={net.id}
@@ -104,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
                     setShowNetworkMenu(false);
                   }}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
-                    activeNetwork === net.id
+                    assetNetwork === net.id
                       ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30'
                       : 'text-slate-300 hover:bg-slate-800/80'
                   }`}
@@ -116,7 +137,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings }) => {
                     />
                     <span>{net.name}</span>
                   </div>
-                  {activeNetwork === net.id && (
+                  {assetNetwork === net.id && (
                     <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded font-mono">
                       Active
                     </span>

@@ -1,7 +1,15 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { fetchLiveCryptoPrices, type PriceData } from '../services/cryptoPrices';
+import {
+  fetchFiatRates,
+  fetchLiveCryptoPrices,
+  fetchSparklines,
+  formatFiat,
+  LIVE_PRICE_SYMBOLS,
+  setFiatRates,
+  type PriceData,
+} from '../services/cryptoPrices';
 import {
   EMPTY_NFTS,
   generateRandomBitcoinAddress,
@@ -15,11 +23,19 @@ import type {
   Currency,
   NetworkId,
   NFT,
+  PriceAlert,
+  PriceFeedStatus,
   Token,
   Transaction,
   VaultStatus,
   WalletNotification,
 } from '../types/wallet';
+
+export interface AccountSummary {
+  account: Account;
+  totalUsd: number;
+  holdings: { symbol: string; amount: number }[];
+}
 
 // ─── Context shape ────────────────────────────────────────────────────────────
 interface WalletContextType {
@@ -37,11 +53,22 @@ interface WalletContextType {
   isExtensionView: boolean;
   isLivePriceLoading: boolean;
   lastPriceUpdate: Date | null;
+  priceFeedStatus: PriceFeedStatus;
+  fiatRatesLive: boolean;
+  balancesHidden: boolean;
+  assetNetwork: NetworkId | 'all';
+  alerts: PriceAlert[];
+  accountSummaries: AccountSummary[];
+  totalNetWorthAll: number;
   notifications: WalletNotification[];
 
   // Actions
   setCurrency: (c: Currency) => void;
   setActiveNetwork: (n: NetworkId) => void;
+  setAssetNetwork: (n: NetworkId | 'all') => void;
+  toggleBalancesHidden: () => void;
+  addAlert: (symbol: string, direction: PriceAlert['direction'], targetUsd: number) => void;
+  removeAlert: (id: string) => void;
   setIsExtensionView: (v: boolean) => void;
   setAutoLockMinutes: (m: number) => void;
   signIn: (email: string, pass: string) => Promise<string | null>;
@@ -73,7 +100,10 @@ const WalletContext = createContext<WalletContextType | undefined>(undefined);
 const SK = {
   ACTIVE_ID: 'apexv_active_account_id',
   NETWORK:   'apexv_active_network',
+  ASSET_NETWORK: 'apexv_asset_network_filter',
   CURRENCY:  'apexv_currency',
+  HIDE_BALANCES: 'apexv_hide_balances',
+  ALERTS: 'apexv_price_alerts',
 };
 
 function readStorage(key: string): string | null {
@@ -159,6 +189,24 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isExtensionView,   setIsExtensionView]    = useState<boolean>(false);
   const [isLivePriceLoading,setIsLivePriceLoading] = useState<boolean>(false);
   const [lastPriceUpdate,   setLastPriceUpdate]    = useState<Date | null>(null);
+  const [priceFeedStatus,   setPriceFeedStatus]    = useState<PriceFeedStatus>('connecting');
+  const [fiatRatesLive,     setFiatRatesLive]      = useState<boolean>(false);
+  const [,                setFiatRatesTick]      = useState<number>(0);
+  const [balancesHidden,    setBalancesHidden]     = useState<boolean>(() => readStorage(SK.HIDE_BALANCES) === '1');
+  const [assetNetwork,      setAssetNetworkState]  = useState<NetworkId | 'all'>(() => {
+    const saved = readStorage(SK.ASSET_NETWORK);
+    return saved && (saved === 'all' || NETWORKS[saved as NetworkId]) ? saved as NetworkId | 'all' : 'all';
+  });
+  const [alerts,            setAlerts]             = useState<PriceAlert[]>(() => {
+    try {
+      const raw = readStorage(SK.ALERTS);
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(parsed)) return [];
+      return (parsed as PriceAlert[]).filter(a => a && typeof a.symbol === 'string' && typeof a.targetUsd === 'number');
+    } catch { return []; }
+  });
+  const alertsRef = useRef<PriceAlert[]>([]);
+  const [sparklines,        setSparklines]         = useState<Record<string, number[]>>({});
   const [notifications,     setNotifications]      = useState<WalletNotification[]>([]);
   const [marketTokens,      setMarketTokens]       = useState<Token[]>(() => buildTokenList({}));
 
@@ -172,8 +220,28 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // What the UI sees: market data merged with the active account's balances
   const activeBalances = activeAccount ? balancesByAccount[activeAccount.id] : undefined;
   const tokens = useMemo(
-    () => marketTokens.map(t => ({ ...t, balance: activeBalances?.[t.symbol] ?? 0 })),
-    [marketTokens, activeBalances]
+    () => marketTokens.map(t => ({
+      ...t,
+      balance: activeBalances?.[t.symbol] ?? 0,
+      sparkline: sparklines[t.symbol] ?? t.sparkline,
+    })),
+    [marketTokens, activeBalances, sparklines]
+  );
+
+  // Per-account totals for the multi-account overview
+  const accountSummaries = useMemo<AccountSummary[]>(() => {
+    const priceBySymbol = new Map(marketTokens.map(t => [t.symbol, t.priceUsd]));
+    return accounts.map(account => {
+      const holdings = Object.entries(balancesByAccount[account.id] ?? {})
+        .filter(([, amount]) => amount > 0)
+        .map(([symbol, amount]) => ({ symbol, amount }));
+      const totalUsd = holdings.reduce((sum, h) => sum + h.amount * (priceBySymbol.get(h.symbol) ?? 0), 0);
+      return { account, totalUsd, holdings };
+    });
+  }, [accounts, balancesByAccount, marketTokens]);
+  const totalNetWorthAll = useMemo(
+    () => accountSummaries.reduce((sum, a) => sum + a.totalUsd, 0),
+    [accountSummaries]
   );
 
   const transactions = useMemo(
@@ -264,29 +332,115 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // ── Persist local preferences ──────────────────────────────────────────────
   useEffect(() => { if (activeAccount) writeStorage(SK.ACTIVE_ID, activeAccount.id); }, [activeAccount]);
   useEffect(() => { writeStorage(SK.NETWORK,  activeNetwork); }, [activeNetwork]);
+  useEffect(() => { writeStorage(SK.ASSET_NETWORK, assetNetwork); }, [assetNetwork]);
   useEffect(() => { writeStorage(SK.CURRENCY, currency);      }, [currency]);
+  useEffect(() => { writeStorage(SK.HIDE_BALANCES, balancesHidden ? '1' : '0'); }, [balancesHidden]);
+  useEffect(() => { alertsRef.current = alerts; }, [alerts]);
+
+  // ── Price alerts ────────────────────────────────────────────────────────────
+  const addAlert = useCallback((symbol: string, direction: PriceAlert['direction'], targetUsd: number) => {
+    if (!symbol || !isFinite(targetUsd) || targetUsd <= 0) return;
+    const next: PriceAlert[] = [
+      {
+        id: `alert-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        symbol, direction, targetUsd, createdAt: Date.now(),
+      },
+      ...alertsRef.current,
+    ];
+    alertsRef.current = next;
+    setAlerts(next);
+    writeStorage(SK.ALERTS, JSON.stringify(next));
+    addNotification('success', 'Alert Set', `We'll notify you when ${symbol} goes ${direction} ${formatFiat(targetUsd)}.`);
+  }, [addNotification]);
+
+  const removeAlert = useCallback((id: string) => {
+    const next = alertsRef.current.filter(a => a.id !== id);
+    alertsRef.current = next;
+    setAlerts(next);
+    writeStorage(SK.ALERTS, JSON.stringify(next));
+  }, []);
 
   // ── Live price polling ──────────────────────────────────────────────────────
   const refreshLivePrices = useCallback(async () => {
     setIsLivePriceLoading(true);
     try {
-      const prices = await fetchLiveCryptoPrices();
+      const { prices, live } = await fetchLiveCryptoPrices();
+      if (!live) throw new Error('Price feed unavailable');
       setMarketTokens(prev => prev.map(t => {
         const p = prices[t.symbol];
         if (!p) return t;
-        return { ...t, priceUsd: p.priceUsd, change24h: p.change24h, sparkline: p.sparkline };
+        return {
+          ...t,
+          priceUsd: p.priceUsd,
+          change24h: typeof p.change24h === 'number' ? p.change24h : t.change24h,
+        };
       }));
       setLastPriceUpdate(new Date());
+      setPriceFeedStatus('live');
+
+      // Fire any price alerts that just crossed their target (once each)
+      let alertStateChanged = false;
+      const nextAlerts = alertsRef.current.map(a => {
+        if (a.triggeredAt) return a;
+        const price = prices[a.symbol]?.priceUsd;
+        if (typeof price !== 'number') return a;
+        const hit = a.direction === 'above' ? price >= a.targetUsd : price <= a.targetUsd;
+        if (!hit) return a;
+        alertStateChanged = true;
+        addNotification(
+          'info',
+          'Price Alert',
+          `${a.symbol} is now ${a.direction} ${formatFiat(a.targetUsd)} — trading at ${formatFiat(price)}.`
+        );
+        return { ...a, triggeredAt: Date.now() };
+      });
+      if (alertStateChanged) {
+        alertsRef.current = nextAlerts;
+        setAlerts(nextAlerts);
+        writeStorage(SK.ALERTS, JSON.stringify(nextAlerts));
+      }
+    } catch {
+      // Never overwrite good prices with made-up fallback numbers
+      setPriceFeedStatus(prev => (prev === 'live' ? 'stale' : 'offline'));
     } finally {
       setIsLivePriceLoading(false);
     }
-  }, []);
+  }, [addNotification]);
 
   useEffect(() => {
     refreshLivePrices();
     const id = setInterval(refreshLivePrices, 30_000);
     return () => clearInterval(id);
   }, [refreshLivePrices]);
+
+  // ── Real 7-day sparkline history (refreshed every 15 min) ──────────────────
+  useEffect(() => {
+    let cancelled = false;
+    const loadSparklines = async () => {
+      try {
+        const data = await fetchSparklines(LIVE_PRICE_SYMBOLS);
+        if (!cancelled && Object.keys(data).length > 0) setSparklines(data);
+      } catch { /* keep whatever real history we already have */ }
+    };
+    loadSparklines();
+    const id = setInterval(loadSparklines, 15 * 60_000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, []);
+
+  // ── Live fiat FX rates (refreshed every 6 hours) ────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    const loadRates = async () => {
+      const { rates, live } = await fetchFiatRates();
+      if (cancelled) return;
+      setFiatRates(rates);
+      setFiatRatesLive(live);
+      setFiatRatesTick(Date.now());
+    };
+    loadRates();
+    const id = setInterval(loadRates, 6 * 60 * 60_000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, []);
 
   // ── Auth actions ───────────────────────────────────────────────────────────
   const signIn = async (email: string, pass: string) => {
@@ -448,8 +602,10 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     lockVault();
   };
 
-  const setActiveNetwork = (n: NetworkId) => setActiveNetworkState(n);
+  const setActiveNetwork = (n: NetworkId) => { setActiveNetworkState(n); setAssetNetworkState(n); };
+  const setAssetNetwork  = (n: NetworkId | 'all') => setAssetNetworkState(n);
   const setCurrency      = (c: Currency)  => setCurrencyState(c);
+  const toggleBalancesHidden = useCallback(() => setBalancesHidden(v => !v), []);
 
   return (
     <WalletContext.Provider value={{
@@ -457,7 +613,10 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       accounts, activeAccount, activeNetwork, currency,
       tokens, nfts, transactions, mnemonic, autoLockMinutes,
       isExtensionView, isLivePriceLoading, lastPriceUpdate, notifications,
-      setCurrency, setActiveNetwork, setIsExtensionView, setAutoLockMinutes,
+      priceFeedStatus, fiatRatesLive, balancesHidden, assetNetwork, alerts,
+      accountSummaries, totalNetWorthAll,
+      setCurrency, setActiveNetwork, setAssetNetwork, toggleBalancesHidden,
+      addAlert, removeAlert, setIsExtensionView, setAutoLockMinutes,
       signIn, signUp, createWallet, importWallet, lockVault,
       switchAccount, createAdditionalAccount,
       sendCrypto, swapTokens, executeFiatOfframp,

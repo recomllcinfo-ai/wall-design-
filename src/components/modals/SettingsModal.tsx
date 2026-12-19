@@ -23,6 +23,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     mnemonic,
     currency,
     setCurrency,
+    balancesHidden,
+    toggleBalancesHidden,
     autoLockMinutes,
     setAutoLockMinutes,
     resetAllData,
@@ -130,6 +132,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
             </div>
 
             {/* Auto-Lock Timer */}
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800">
+              <div>
+                <div className="text-xs font-semibold text-slate-200">Hide all balances</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Masks every amount and value across the app. Saved on this device.</div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={balancesHidden}
+                onClick={toggleBalancesHidden}
+                className={`relative w-10 h-5 rounded-full transition-colors shrink-0 ${balancesHidden ? 'bg-indigo-600' : 'bg-slate-700'}`}
+              >
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${balancesHidden ? 'left-[22px]' : 'left-0.5'}`} />
+              </button>
+            </div>
+
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300 flex items-center space-x-1.5">
                 <Clock className="w-3.5 h-3.5 text-indigo-400" />

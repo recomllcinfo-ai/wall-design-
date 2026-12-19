@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowUpRight,
   ArrowDownLeft,
@@ -8,9 +8,12 @@ import {
   Eye,
   EyeOff,
   Activity,
+  RefreshCw,
+  WifiOff,
 } from 'lucide-react';
 import { useWallet } from '../../context/WalletContext';
 import { formatFiat } from '../../services/cryptoPrices';
+import { timeAgo } from '../../utils/time';
 
 interface PortfolioCardProps {
   onOpenSend: () => void;
@@ -19,14 +22,27 @@ interface PortfolioCardProps {
   onOpenOfframp: () => void;
 }
 
+/** Ticking "Updated Xs ago" label. */
+export const UpdatedAgo: React.FC<{ date: Date | null; className?: string }> = ({ date, className }) => {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick(t => t + 1), 5_000);
+    return () => clearInterval(id);
+  }, []);
+  if (!date) return null;
+  return <span className={className}>{`Updated ${timeAgo(date)}`}</span>;
+};
+
 export const PortfolioCard: React.FC<PortfolioCardProps> = ({
   onOpenSend,
   onOpenReceive,
   onOpenSwap,
   onOpenOfframp,
 }) => {
-  const { tokens, currency, isLivePriceLoading } = useWallet();
-  const [hideBalance, setHideBalance] = useState(false);
+  const {
+    tokens, currency, isLivePriceLoading, priceFeedStatus, lastPriceUpdate,
+    balancesHidden, toggleBalancesHidden, refreshLivePrices,
+  } = useWallet();
 
   // Compute total USD value across all tokens
   const totalUsd = tokens.reduce((sum, t) => sum + t.balance * t.priceUsd, 0);
@@ -42,6 +58,40 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
   const weightedChangePercent = totalUsd > 0 ? (totalChangeUsd / (totalUsd - totalChangeUsd)) * 100 : 0;
   const isPositive = weightedChangePercent >= 0;
 
+  const feedBadge = (() => {
+    switch (priceFeedStatus) {
+      case 'live':
+        return {
+          wrapper: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300',
+          dot: 'bg-emerald-400',
+          label: 'Live Market Feed',
+          icon: <Activity className="w-3 h-3 inline mr-0.5" />,
+        };
+      case 'connecting':
+        return {
+          wrapper: 'bg-slate-500/10 border-slate-500/25 text-slate-300',
+          dot: 'bg-slate-400 animate-pulse',
+          label: 'Connecting…',
+          icon: <RefreshCw className="w-3 h-3 inline mr-0.5 animate-spin" />,
+        };
+      case 'stale':
+        return {
+          wrapper: 'bg-amber-500/10 border-amber-500/25 text-amber-300',
+          dot: 'bg-amber-400',
+          label: 'Feed delayed — last known prices',
+          icon: <RefreshCw className="w-3 h-3 inline mr-0.5" />,
+        };
+      case 'offline':
+      default:
+        return {
+          wrapper: 'bg-rose-500/10 border-rose-500/25 text-rose-300',
+          dot: 'bg-rose-400',
+          label: 'Market feed offline',
+          icon: <WifiOff className="w-3 h-3 inline mr-0.5" />,
+        };
+    }
+  })();
+
   return (
     <div className="relative overflow-hidden rounded-3xl p-6 bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-900 border border-indigo-500/20 shadow-2xl">
       {/* Background glow effects */}
@@ -49,32 +99,37 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
       <div className="absolute bottom-0 left-0 -mb-8 -ml-8 w-48 h-48 bg-purple-500/15 rounded-full blur-3xl pointer-events-none" />
 
       {/* Top row: Label & Live Feed Indicator */}
-      <div className="relative z-10 flex items-center justify-between mb-2">
+      <div className="relative z-10 flex items-center justify-between mb-2 gap-2">
         <div className="flex items-center space-x-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Total Net Worth
           </span>
           <button
-            onClick={() => setHideBalance(!hideBalance)}
+            onClick={toggleBalancesHidden}
             className="text-slate-500 hover:text-slate-300 transition-colors p-1"
-            title={hideBalance ? 'Show balance' : 'Hide balance'}
+            title={balancesHidden ? 'Show balances everywhere' : 'Hide all balances'}
+            aria-label={balancesHidden ? 'Show balances' : 'Hide balances'}
           >
-            {hideBalance ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {balancesHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
           </button>
         </div>
 
-        <div className="flex items-center space-x-1.5 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full">
-          <span className={`w-1.5 h-1.5 rounded-full bg-emerald-400 ${isLivePriceLoading ? 'animate-ping' : ''}`} />
-          <span className="text-[10px] font-medium text-emerald-300 flex items-center space-x-1">
-            <Activity className="w-3 h-3 inline mr-0.5" />
-            Live Market Feed
+        <button
+          onClick={() => { void refreshLivePrices(); }}
+          className={`flex items-center space-x-1.5 px-2.5 py-1 border rounded-full transition-colors ${feedBadge.wrapper}`}
+          title="Refresh prices now"
+        >
+          <span className={`w-1.5 h-1.5 rounded-full ${feedBadge.dot}`} />
+          <span className="text-[10px] font-medium flex items-center space-x-1">
+            {feedBadge.icon}
+            {feedBadge.label}
           </span>
-        </div>
+        </button>
       </div>
 
       {/* Big Balance Number */}
-      <div className="relative z-10 mb-4">
-        {hideBalance ? (
+      <div className="relative z-10 mb-1">
+        {balancesHidden ? (
           <div className="text-3xl sm:text-4xl font-extrabold text-slate-300 tracking-wider">
             $•••••••••
           </div>
@@ -85,7 +140,7 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
         )}
 
         {/* 24h PnL badge */}
-        {!hideBalance && (
+        {!balancesHidden && totalUsd > 0 && (
           <div className="flex items-center space-x-2 mt-2">
             <div
               className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-lg text-xs font-semibold ${
@@ -110,8 +165,22 @@ export const PortfolioCard: React.FC<PortfolioCardProps> = ({
         )}
       </div>
 
+      {/* Last updated / loading state */}
+      <div className="relative z-10 mb-4 h-4 text-[11px] text-slate-500 flex items-center space-x-1.5">
+        {isLivePriceLoading && priceFeedStatus !== 'live' && (
+          <RefreshCw className="w-3 h-3 animate-spin" />
+        )}
+        {lastPriceUpdate ? (
+          <UpdatedAgo date={lastPriceUpdate} />
+        ) : priceFeedStatus === 'offline' ? (
+          <span>Prices unavailable — retrying every 30s</span>
+        ) : (
+          <span>Fetching live prices…</span>
+        )}
+      </div>
+
       {/* 4 Action Buttons */}
-      <div className="relative z-10 grid grid-cols-4 gap-2 sm:gap-3 pt-2">
+      <div className="relative z-10 grid grid-cols-4 gap-2 sm:gap-3 pt-1">
         {/* Send / Withdraw */}
         <button
           onClick={onOpenSend}

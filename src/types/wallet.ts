@@ -106,3 +106,14 @@ export interface WalletNotification {
   message: string;
   timestamp: number;
 }
+
+export type PriceFeedStatus = 'connecting' | 'live' | 'stale' | 'offline';
+
+export interface PriceAlert {
+  id: string;
+  symbol: string;
+  direction: 'above' | 'below';
+  targetUsd: number;
+  createdAt: number;
+  triggeredAt?: number;
+}
