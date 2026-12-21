@@ -1,0 +1,19 @@
+{
+  "name": "Apex Offshore",
+  "short_name": "Apex Offshore",
+  "description": "Apex Offshore is a self-custody, non-custodial multi-chain wallet. Track assets across Bitcoin, Ethereum, Solana and more in one dashboard.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090a0f",
+  "theme_color": "#090a0f",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

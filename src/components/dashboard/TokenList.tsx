@@ -193,7 +193,7 @@ export const TokenList: React.FC<TokenListProps> = ({ onSelectToken, onOpenRecei
                 <img
                   src={token.icon}
                   alt={token.symbol}
-                  onError={e => { (e.target as HTMLImageElement).src = `https://placehold.co/36x36/1e2030/6366f1?text=${token.symbol[0]}`; }}
+                  onError={e => { const img = e.currentTarget; img.onerror = null; img.src = `https://placehold.co/36x36/1e2030/6366f1?text=${token.symbol[0]}`; }}
                   className="w-9 h-9 rounded-full bg-slate-800 p-0.5 border border-slate-700/50 object-contain"
                 />
                 <div className="min-w-0">

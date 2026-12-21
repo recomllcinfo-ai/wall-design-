@@ -142,7 +142,7 @@ export const TokenDetail: React.FC<TokenDetailProps> = ({ tokenId, onBack, onSen
             <img
               src={token.icon}
               alt={token.symbol}
-              onError={e => { (e.target as HTMLImageElement).src = `https://placehold.co/40x40/1e2030/6366f1?text=${token.symbol[0]}`; }}
+              onError={e => { const img = e.currentTarget; img.onerror = null; img.src = `https://placehold.co/40x40/1e2030/6366f1?text=${token.symbol[0]}`; }}
               className="w-10 h-10 rounded-full bg-slate-800 p-0.5 border border-slate-700/50 object-contain shrink-0"
             />
             <div className="min-w-0">

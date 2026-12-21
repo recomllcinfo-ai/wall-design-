@@ -2,12 +2,65 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#090a0f" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Apex Offshore</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <title>Apex Offshore | Self-Custody Multi-Chain Wallet</title>
+    <meta
+      name="description"
+      content="Apex Offshore is a self-custody, non-custodial multi-chain wallet. Track assets across Bitcoin, Ethereum, Solana and more in one dashboard."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://apexoffshore.online/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Apex Offshore" />
+    <meta property="og:title" content="Apex Offshore | Self-Custody Multi-Chain Wallet" />
+    <meta
+      property="og:description"
+      content="Apex Offshore is a self-custody, non-custodial multi-chain wallet. Track assets across Bitcoin, Ethereum, Solana and more in one dashboard."
+    />
+    <meta property="og:url" content="https://apexoffshore.online/" />
+    <meta property="og:image" content="https://apexoffshore.online/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Apex Offshore — self-custody multi-chain wallet" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Apex Offshore | Self-Custody Multi-Chain Wallet" />
+    <meta
+      name="twitter:description"
+      content="Apex Offshore is a self-custody, non-custodial multi-chain wallet. Track assets across Bitcoin, Ethereum, Solana and more in one dashboard."
+    />
+    <meta name="twitter:image" content="https://apexoffshore.online/og-image.png" />
+    <meta name="twitter:image:alt" content="Apex Offshore — self-custody multi-chain wallet" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Apex Offshore",
+        "url": "https://apexoffshore.online/",
+        "description": "Apex Offshore is a self-custody, non-custodial multi-chain wallet. Track assets across Bitcoin, Ethereum, Solana and more in one dashboard.",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Web",
+        "browserRequirements": "Requires a modern web browser with JavaScript enabled",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <p>Apex Offshore requires JavaScript. Please enable JavaScript in your browser to use the wallet.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
