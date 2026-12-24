@@ -42,7 +42,7 @@ export interface NFT {
 }
 
 export type TransactionType = 'send' | 'receive' | 'swap' | 'approve' | 'offramp';
-export type TransactionStatus = 'confirmed' | 'pending' | 'failed';
+export type TransactionStatus = 'confirmed' | 'pending' | 'processing' | 'failed';
 
 export interface Transaction {
   id: string;
@@ -62,6 +62,14 @@ export interface Transaction {
   nonce?: number;
   memo?: string;
   toResolvedName?: string;
+  // Withdrawal (off-ramp) lifecycle — set for type === 'offramp'
+  payoutMethod?: 'bank' | 'card';
+  payoutDestination?: string;
+  providerRef?: string;
+  failureReason?: string;
+  processingAt?: number;
+  statusUpdatedAt?: number;
+  refundedAt?: number;
 }
 
 export interface Account {

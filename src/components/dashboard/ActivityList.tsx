@@ -27,27 +27,30 @@ const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [
   { key: 'offramp', label: 'Withdrawals' },
 ];
 
+const badge = (cls: string, text: string, icon: React.ReactNode) => (
+  <span className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md border text-[10px] font-medium ${cls}`}>
+    {icon}<span>{text}</span>
+  </span>
+);
+
 const statusBadge = (tx: Transaction) => {
-  if (tx.type === 'offramp' && tx.status === 'confirmed') {
-    return (
-      <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-medium">
-        <Clock className="w-2.5 h-2.5" /><span>Processing</span>
-      </span>
-    );
+  if (tx.type === 'offramp') {
+    if (tx.status === 'confirmed') {
+      return badge('bg-emerald-500/10 text-emerald-400 border-emerald-500/30', 'Paid', <CheckCircle2 className="w-2.5 h-2.5" />);
+    }
+    if (tx.status === 'failed') {
+      return badge('bg-rose-500/15 text-rose-300 border-rose-500/30', 'Failed', <XCircle className="w-2.5 h-2.5" />);
+    }
+    if (tx.status === 'processing') {
+      return badge('bg-sky-500/15 text-sky-300 border-sky-500/30', 'Processing', <Clock className="w-2.5 h-2.5 animate-pulse" />);
+    }
+    return badge('bg-amber-500/15 text-amber-300 border-amber-500/30', 'Request received', <Clock className="w-2.5 h-2.5 animate-pulse" />);
   }
   if (tx.status === 'pending') {
-    return (
-      <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-medium animate-pulse">
-        <Clock className="w-2.5 h-2.5" /><span>Pending</span>
-      </span>
-    );
+    return badge('bg-amber-500/15 text-amber-300 border-amber-500/30', 'Pending', <Clock className="w-2.5 h-2.5 animate-pulse" />);
   }
   if (tx.status === 'failed') {
-    return (
-      <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-medium">
-        <XCircle className="w-2.5 h-2.5" /><span>Failed</span>
-      </span>
-    );
+    return badge('bg-rose-500/15 text-rose-300 border-rose-500/30', 'Failed', <XCircle className="w-2.5 h-2.5" />);
   }
   return (
     <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 text-[10px] font-medium">
@@ -56,22 +59,29 @@ const statusBadge = (tx: Transaction) => {
   );
 };
 
-const TimelineStep: React.FC<{ label: string; detail?: string; state: 'done' | 'current' | 'failed' }> = ({ label, detail, state }) => (
+const TimelineStep: React.FC<{ label: string; detail?: string; state: 'done' | 'current' | 'failed' | 'upcoming' }> = ({ label, detail, state }) => (
   <div className="flex items-start space-x-2.5">
     <div className={`mt-0.5 w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
       state === 'done' ? 'bg-emerald-500/20 text-emerald-400'
       : state === 'failed' ? 'bg-rose-500/20 text-rose-400'
-      : 'bg-amber-500/20 text-amber-300'
+      : state === 'current' ? 'bg-amber-500/20 text-amber-300'
+      : 'bg-slate-800 text-slate-500'
     }`}>
       {state === 'done' ? <CheckCircle2 className="w-3 h-3" />
         : state === 'failed' ? <XCircle className="w-3 h-3" />
+        : state === 'current' ? <Clock className="w-3 h-3" />
         : <Clock className="w-3 h-3" />}
     </div>
     <div className="min-w-0">
-      <div className={`text-xs font-semibold ${state === 'current' ? 'text-amber-200' : state === 'failed' ? 'text-rose-300' : 'text-slate-200'}`}>
+      <div className={`text-xs font-semibold ${
+        state === 'current' ? 'text-amber-200'
+        : state === 'failed' ? 'text-rose-300'
+        : state === 'upcoming' ? 'text-slate-500'
+        : 'text-slate-200'
+      }`}>
         {label}
       </div>
-      {detail && <div className="text-[11px] text-slate-500">{detail}</div>}
+      {detail && <div className="text-[11px] text-slate-500 break-words">{detail}</div>}
     </div>
   </div>
 );
@@ -183,6 +193,8 @@ export const ActivityList: React.FC = () => {
             const isConfirmed = tx.status === 'confirmed';
             const isFailed = tx.status === 'failed';
             const isPending = tx.status === 'pending';
+            const isProcessing = tx.status === 'processing';
+            const isRefunded = tx.type === 'offramp' && isFailed && !!tx.refundedAt;
 
             return (
               <div key={tx.id} className="bg-slate-900/60 border border-slate-800 rounded-2xl transition-all hover:border-slate-700 overflow-hidden">
@@ -212,7 +224,9 @@ export const ActivityList: React.FC = () => {
                         <span className="text-slate-500">{timeAgo(tx.timestamp)}</span>
                         <span className="text-slate-600">·</span>
                         <span className="font-mono text-slate-400">
-                          {tx.toResolvedName
+                          {tx.type === 'offramp'
+                            ? `To: ${tx.payoutDestination ?? (tx.toResolvedName || truncate(tx.to))}`
+                            : tx.toResolvedName
                             ? tx.toResolvedName
                             : isSend
                             ? `To: ${truncate(tx.to)}`
@@ -232,9 +246,10 @@ export const ActivityList: React.FC = () => {
                         </>
                       ) : (
                         <>
-                          <div className={`font-bold text-sm font-mono ${tx.type === 'receive' ? 'text-emerald-400' : 'text-slate-100'}`}>
-                            {tx.type === 'receive' ? '+' : '-'}
+                          <div className={`font-bold text-sm font-mono ${tx.type === 'receive' || isRefunded ? 'text-emerald-400' : 'text-slate-100'}`}>
+                            {tx.type === 'receive' || isRefunded ? '+' : '-'}
                             {formatCryptoAmount(tx.amount)} {tx.tokenSymbol}
+                            {isRefunded && <span className="ml-1.5 text-[10px] font-sans font-semibold text-rose-300">refunded</span>}
                           </div>
                           <div className="text-xs text-slate-400 font-medium">
                             {formatFiat(tx.fiatValueUsd, currency)}
@@ -277,11 +292,13 @@ export const ActivityList: React.FC = () => {
                       </div>
                       <div className="rounded-xl bg-slate-950/60 border border-slate-800/80 px-2.5 py-2">
                         <div className="text-[10px] uppercase tracking-wide text-slate-500 font-semibold">
-                          {tx.type === 'offramp' ? 'Net payout' : 'Status'}
+                          {tx.type === 'offramp' ? (isRefunded ? 'Refunded to wallet' : 'Net payout') : 'Status'}
                         </div>
                         <div className="text-xs font-semibold text-slate-200 mt-0.5">
                           {tx.type === 'offramp'
-                            ? (balancesHidden ? '••••••' : formatFiat(netPayout, currency))
+                            ? isRefunded
+                              ? (balancesHidden ? '••••••' : `${formatCryptoAmount(tx.amount)} ${tx.tokenSymbol}`)
+                              : (balancesHidden ? '••••••' : formatFiat(netPayout, currency))
                             : (isFailed ? 'Failed' : isPending ? 'Pending' : 'Complete')}
                         </div>
                       </div>
@@ -295,21 +312,52 @@ export const ActivityList: React.FC = () => {
                           state="done"
                         />
                         <TimelineStep
-                          label="Assets sent to custody partner"
-                          detail={isFailed ? 'Transfer failed' : isPending ? 'Waiting for ledger confirmation' : 'Funds received by custody partner'}
-                          state={isFailed ? 'failed' : isPending ? 'current' : 'done'}
+                          label="Funds sent to payout partner"
+                          detail={
+                            tx.processingAt
+                              ? `Received by payout partner · ${formatDateTime(tx.processingAt)}`
+                              : isPending
+                                ? 'Waiting for the payout partner to receive the funds'
+                                : 'Received by payout partner'
+                          }
+                          state={tx.processingAt || !isPending ? 'done' : 'current'}
                         />
                         <TimelineStep
-                          label={isFailed ? 'Payout cancelled' : 'Fiat payout pending'}
+                          label={
+                            isFailed ? 'Payout declined'
+                              : isConfirmed ? 'Payout sent'
+                              : isProcessing ? 'Payout in progress'
+                              : 'Payout pending'
+                          }
                           detail={
                             isFailed
-                              ? 'Contact support if funds were debited'
+                              ? (tx.failureReason ?? 'The payout provider declined this withdrawal.')
                               : isConfirmed
-                                ? (tx.memo ? `${tx.memo} · estimated arrival 1–2 business days` : 'Estimated arrival: 1–2 business days after custody confirmation')
-                                : 'Estimated arrival: within 1–2 business days after custody confirmation'
+                                ? `${balancesHidden ? '••••' : formatFiat(netPayout, currency)} paid to ${tx.payoutDestination ?? tx.to ?? 'your payout destination'}${tx.statusUpdatedAt ? ` · ${formatDateTime(tx.statusUpdatedAt)}` : ''}`
+                                : isProcessing
+                                  ? `Sending ${balancesHidden ? '••••' : formatFiat(netPayout, currency)} to ${tx.payoutDestination ?? tx.to ?? 'your payout destination'}`
+                                  : 'Starts when the payout partner receives the funds'
                           }
-                          state={isFailed ? 'failed' : 'current'}
+                          state={isFailed ? 'failed' : isConfirmed ? 'done' : isProcessing ? 'current' : 'upcoming'}
                         />
+                        {isFailed && tx.refundedAt && (
+                          <TimelineStep
+                            label="Refunded to your wallet"
+                            detail={`${balancesHidden ? '••••' : `${formatCryptoAmount(tx.amount)} ${tx.tokenSymbol}`} returned · ${formatDateTime(tx.refundedAt)}`}
+                            state="done"
+                          />
+                        )}
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500 pl-6">
+                          {tx.payoutDestination && (
+                            <span>Destination: <span className="text-slate-300">{tx.payoutDestination}</span></span>
+                          )}
+                          {tx.payoutMethod && (
+                            <span>Method: <span className="text-slate-300">{tx.payoutMethod === 'bank' ? 'Bank transfer' : 'Debit card'}</span></span>
+                          )}
+                          {tx.providerRef && (
+                            <span>Ref: <span className="font-mono text-slate-300">{tx.providerRef}</span></span>
+                          )}
+                        </div>
                       </div>
                     ) : (
                       <div className="space-y-2.5 pt-1">

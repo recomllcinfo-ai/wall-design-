@@ -6,6 +6,7 @@ import {
   fetchLiveCryptoPrices,
   fetchSparklines,
   formatFiat,
+  formatCryptoAmount,
   LIVE_PRICE_SYMBOLS,
   setFiatRates,
   type PriceData,
@@ -86,7 +87,8 @@ interface WalletContextType {
     fromSymbol: string; toSymbol: string; fromAmount: number; toAmount: number; gasFeeUsd: number;
   }) => Promise<string>;
   executeFiatOfframp: (params: {
-    tokenSymbol: string; cryptoAmount: number; fiatAmount: number; payoutMethod: string;
+    tokenSymbol: string; cryptoAmount: number; fiatAmount: number;
+    payoutMethod: 'bank' | 'card'; payoutDestination: string;
   }) => Promise<string>;
   refreshLivePrices: () => Promise<void>;
   resetAllData: () => void;
@@ -123,6 +125,9 @@ interface TransactionRow {
   from_address: string; to_address: string; amount: number | string; token_symbol: string;
   fiat_value_usd: number | string; network_id: NetworkId; gas_fee_eth: number | string;
   gas_fee_usd: number | string; memo: string | null; to_resolved_name: string | null; created_at: string;
+  payout_method: 'bank' | 'card' | null; payout_destination: string | null;
+  provider_ref: string | null; failure_reason: string | null;
+  processing_at: string | null; status_updated_at: string | null; refunded_at: string | null;
 }
 
 const toAccount = (r: AccountRow): Account => ({
@@ -152,6 +157,13 @@ const toTransaction = (r: TransactionRow): Transaction => ({
   gasFeeUsd: Number(r.gas_fee_usd),
   memo: r.memo ?? undefined,
   toResolvedName: r.to_resolved_name ?? undefined,
+  payoutMethod: r.payout_method ?? undefined,
+  payoutDestination: r.payout_destination ?? undefined,
+  providerRef: r.provider_ref ?? undefined,
+  failureReason: r.failure_reason ?? undefined,
+  processingAt: r.processing_at ? Date.parse(r.processing_at) : undefined,
+  statusUpdatedAt: r.status_updated_at ? Date.parse(r.status_updated_at) : undefined,
+  refundedAt: r.refunded_at ? Date.parse(r.refunded_at) : undefined,
 });
 
 const errorMessage = (e: unknown) =>
@@ -325,9 +337,31 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'transactions' }, () => {
         loadWalletData();
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'transactions' }, () => {
+        loadWalletData();
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [userId, loadWalletData]);
+
+  // ── Withdrawal lifecycle: advance in-flight payouts (simulated partner) ────
+  // While a withdrawal is pending/processing, poll the DB processor so its
+  // status moves pending → processing → confirmed | failed (with refund) live.
+  const hasInFlightOfframp = useMemo(
+    () => allTransactions.some(t => t.type === 'offramp' && (t.status === 'pending' || t.status === 'processing')),
+    [allTransactions]
+  );
+  useEffect(() => {
+    if (!userId || !hasInFlightOfframp) return;
+    let cancelled = false;
+    const tick = async () => {
+      const { data, error } = await supabase.rpc('process_offramps');
+      if (!cancelled && !error && typeof data === 'number' && data > 0) await loadWalletData();
+    };
+    tick();
+    const id = setInterval(tick, 2500);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [userId, hasInFlightOfframp, loadWalletData]);
 
   // ── Persist local preferences ──────────────────────────────────────────────
   useEffect(() => { if (activeAccount) writeStorage(SK.ACTIVE_ID, activeAccount.id); }, [activeAccount]);
@@ -578,20 +612,26 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const executeFiatOfframp = async (params: {
-    tokenSymbol: string; cryptoAmount: number; fiatAmount: number; payoutMethod: string;
+    tokenSymbol: string; cryptoAmount: number; fiatAmount: number;
+    payoutMethod: 'bank' | 'card'; payoutDestination: string;
   }): Promise<string> => {
     const acc = requireAccount();
     const { data, error } = await supabase.rpc('fiat_offramp', {
       p_account:  acc.id,
       p_symbol:   params.tokenSymbol,
       p_amount:   params.cryptoAmount,
-      p_fiat_usd: params.fiatAmount,
-      p_payout:   params.payoutMethod,
+      p_fiat_usd: params.fiatAmount,           // gross USD value; 1% provider fee is computed server-side
+      p_payout:   params.payoutDestination,    // masked label, e.g. 'Chase Bank •••• 4821'
       p_network:  activeNetwork,
+      p_method:   params.payoutMethod,
     });
     if (error) throw new Error(error.message);
     await loadWalletData();
-    addNotification('success', 'Withdrawal Initiated', `Funds are being sent to ${params.payoutMethod}.`);
+    addNotification(
+      'info',
+      'Withdrawal Requested',
+      `${formatCryptoAmount(params.cryptoAmount)} ${params.tokenSymbol} is on its way to ${params.payoutDestination}. Track the payout in Activity.`
+    );
     return data as string;
   };
 
