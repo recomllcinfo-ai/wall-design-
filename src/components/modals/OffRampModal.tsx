@@ -28,7 +28,6 @@ interface OffRampModalProps {
 type Step = 'amount' | 'destination' | 'review' | 'status';
 
 const PROVIDER_FEE_RATE = 0.01;      // 1% simulated payout-provider fee
-const PAYOUT_LIMIT_USD = 50_000;     // simulated single-payout provider limit
 
 const onlyDigits = (s: string) => s.replace(/\D/g, '');
 
@@ -144,7 +143,6 @@ export const OffRampModal: React.FC<OffRampModalProps> = ({ isOpen, onClose }) =
   const fiatEstimate = numCrypto * (selectedToken?.priceUsd || 0);
   const feeUsd = Math.round(fiatEstimate * PROVIDER_FEE_RATE * 100) / 100; // matches DB round(gross*0.01, 2)
   const netPayoutUsd = Math.max(0, fiatEstimate - feeUsd);
-  const overLimit = fiatEstimate > PAYOUT_LIMIT_USD;
 
   const bankDigits = onlyDigits(accountNumber);
   const cardDigits = onlyDigits(cardNumber);
@@ -382,8 +380,8 @@ export const OffRampModal: React.FC<OffRampModalProps> = ({ isOpen, onClose }) =
             </div>
 
             <p className="text-[10px] text-slate-500 leading-relaxed">
-              Payouts up to {formatFiat(PAYOUT_LIMIT_USD, currency)} per withdrawal. Amounts above the provider's
-              single-payout limit are declined and refunded to your wallet automatically.
+              Demo withdrawal: the payout partner declines every payout, and your coins are refunded to your wallet
+              automatically a few seconds after the request.
             </p>
 
             {errorBox}
@@ -596,18 +594,11 @@ export const OffRampModal: React.FC<OffRampModalProps> = ({ isOpen, onClose }) =
               </div>
             </div>
 
-            {overLimit ? (
-              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-[11px] text-amber-300 leading-relaxed">
-                This withdrawal is above the provider's {formatFiat(PAYOUT_LIMIT_USD, currency)} single-payout limit.
-                You can still submit it — the provider will decline the payout and your{' '}
-                {formatCryptoAmount(numCrypto)} {selectedToken?.symbol} will be refunded to your wallet automatically.
-              </div>
-            ) : (
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                Estimated arrival: bank transfers 1–2 business days · card payouts usually instant. Your balance is
-                locked as soon as you confirm and you can follow every step in real time.
-              </p>
-            )}
+            <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-[11px] text-amber-300 leading-relaxed">
+              This payout partner is a demo and declines every withdrawal. Confirm to watch the full payout process run —
+              the request is sent, the funds reach the payout partner, the payout is declined, and your{' '}
+              {formatCryptoAmount(numCrypto)} {selectedToken?.symbol} is refunded to your wallet automatically.
+            </div>
 
             {errorBox}
 
