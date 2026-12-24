@@ -98,7 +98,7 @@ begin
      and a.user_id = uid
      and t.type = 'offramp'
      and t.status = 'pending'
-     and t.created_at <= now() - interval '6 seconds';
+     and t.created_at <= now() - interval '5 seconds';
   get diagnostics n = row_count;
   changed := changed + n;
 
@@ -109,7 +109,7 @@ begin
      where a.user_id = uid
        and t.type = 'offramp'
        and t.status = 'processing'
-       and coalesce(t.status_updated_at, t.created_at) <= now() - interval '12 seconds'
+       and coalesce(t.status_updated_at, t.created_at) <= now() - interval '10 seconds'
      for update of t skip locked
   loop
     if tx.fiat_value_usd > 50000 then

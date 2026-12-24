@@ -142,7 +142,7 @@ export const OffRampModal: React.FC<OffRampModalProps> = ({ isOpen, onClose }) =
 
   const numCrypto = parseFloat(cryptoAmount) || 0;
   const fiatEstimate = numCrypto * (selectedToken?.priceUsd || 0);
-  const feeUsd = fiatEstimate * PROVIDER_FEE_RATE;
+  const feeUsd = Math.round(fiatEstimate * PROVIDER_FEE_RATE * 100) / 100; // matches DB round(gross*0.01, 2)
   const netPayoutUsd = Math.max(0, fiatEstimate - feeUsd);
   const overLimit = fiatEstimate > PAYOUT_LIMIT_USD;
 
