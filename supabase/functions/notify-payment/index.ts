@@ -80,7 +80,7 @@ function paymentHtml(opts: {
                 <table role="presentation" cellpadding="0" cellspacing="0">
                   <tr><td style="padding:28px 0 8px;"><a href="https://apexoffshore.online" style="display:inline-block;background:#0f2744;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;line-height:1;padding:14px 22px;border-radius:4px;">Open Apex Offshore</a></td></tr>
                 </table>
-                <p style="margin:22px 0 0;font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#64748b;">This is a demo ledger notice, not a blockchain confirmation. If you were not expecting this payment, sign in and review the account activity.</p>
+                <p style="margin:22px 0 0;font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#64748b;">This is an internal ledger notice and not a blockchain confirmation. If you were not expecting this payment, sign in and review the account activity.</p>
               </td>
             </tr>
             <tr>
